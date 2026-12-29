@@ -550,6 +550,7 @@ public class EchoesActivity extends Activity implements EchoesHelperListener {
             android.widget.Toast.makeText(this, "This minigame package has not been supplied.", android.widget.Toast.LENGTH_LONG).show();
             return;
         }
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         EchoesGLSurfaceView.setSelectedLocalGame(gameType, gameType);
         StartupTrace.mark("selected-local-game-" + gameType);
         android.widget.Toast.makeText(this,
@@ -833,7 +834,7 @@ public class EchoesActivity extends Activity implements EchoesHelperListener {
     }
 
     public String getMapPath() {
-        return getSDCardPath() + "/map/";
+        return getDir("maps", MODE_PRIVATE).getPath() + "/";
     }
 
     public String getConfigPath() {

@@ -17,6 +17,12 @@ import com.sandboxol.web.ResetMiniGameTask;
 
 import java.util.Timer;
 import java.util.TimerTask;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import javax.microedition.khronos.opengles.GL10;
 
@@ -70,6 +76,99 @@ public class EchoesGLSurfaceView extends GLSurfaceView implements EnterMiniGameT
     // The local game server is UDP/RakNet; it does not implement this HTTP API.
     // Keep requests off the legacy production backend until a compatible local API exists.
     private static final String LOCAL_API_STUB_URL = "http://127.0.0.1:1";
+    private static final String LOCAL_JAILBREAK_MAP_ASSET = "local-maps/g1014.1706090787451.zip";
+    private static final String LOCAL_JAILBREAK_MAP_ZIP = "g1014.1706090787451.zip";
+    private static final String LOCAL_JAILBREAK_MAP_URL = "local://g1014.1706090787451.zip";
+
+    /** Stage the bundled JailBreak map for both the client MapManager and local server. */
+    private void stageLocalJailBreakMap(String resourcePath, String clientMapPath) throws IOException {
+        File clientMapDir = new File(clientMapPath, "g1014");
+        if (!clientMapDir.isDirectory() && !clientMapDir.mkdirs()) {
+            throw new IOException("Could not create JailBreak client map directory: " + clientMapDir);
+        }
+        copyBundledMapZip(new File(clientMapDir, LOCAL_JAILBREAK_MAP_ZIP));
+
+        File serverMapDir = new File(resourcePath, "blockman-go-local");
+        File marker = new File(serverMapDir, ".bundled-jailbreak-map-1706090787451");
+        if (marker.isFile()) {
+            return;
+        }
+        deleteLocalMapDirectory(serverMapDir);
+        if (!serverMapDir.mkdirs() && !serverMapDir.isDirectory()) {
+            throw new IOException("Could not create JailBreak server map directory: " + serverMapDir);
+        }
+
+        String root = serverMapDir.getCanonicalPath() + File.separator;
+        byte[] buffer = new byte[32768];
+        ZipInputStream zip = new ZipInputStream(getContext().getAssets().open(LOCAL_JAILBREAK_MAP_ASSET));
+        try {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                File output = new File(serverMapDir, entry.getName());
+                if (!output.getCanonicalPath().startsWith(root)) {
+                    throw new IOException("Unsafe JailBreak map entry: " + entry.getName());
+                }
+                if (entry.isDirectory()) {
+                    if (!output.isDirectory() && !output.mkdirs()) {
+                        throw new IOException("Could not create map directory: " + output);
+                    }
+                } else {
+                    File parent = output.getParentFile();
+                    if (!parent.isDirectory() && !parent.mkdirs()) {
+                        throw new IOException("Could not create map directory: " + parent);
+                    }
+                    FileOutputStream stream = new FileOutputStream(output);
+                    try {
+                        int count;
+                        while ((count = zip.read(buffer)) != -1) {
+                            stream.write(buffer, 0, count);
+                        }
+                    } finally {
+                        stream.close();
+                    }
+                }
+                zip.closeEntry();
+            }
+        } finally {
+            zip.close();
+        }
+        if (!marker.createNewFile()) {
+            throw new IOException("Could not mark staged JailBreak map: " + marker);
+        }
+    }
+
+    private void copyBundledMapZip(File destination) throws IOException {
+        InputStream input = getContext().getAssets().open(LOCAL_JAILBREAK_MAP_ASSET);
+        try {
+            FileOutputStream output = new FileOutputStream(destination);
+            try {
+                byte[] buffer = new byte[32768];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                }
+            } finally {
+                output.close();
+            }
+        } finally {
+            input.close();
+        }
+    }
+
+    private void deleteLocalMapDirectory(File directory) throws IOException {
+        if (!directory.exists()) {
+            return;
+        }
+        File[] children = directory.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteLocalMapDirectory(child);
+            }
+        }
+        if (!directory.delete()) {
+            throw new IOException("Could not clear old local map file: " + directory);
+        }
+    }
 
     // How long to wait for the in-process server to finish booting (engine
     // init + block registry + spawn chunk worldgen) before connecting anyway
@@ -404,6 +503,15 @@ public class EchoesGLSurfaceView extends GLSurfaceView implements EnterMiniGameT
                     ? new java.util.Random().nextLong()
                     : LOCAL_WORLD_SEED_FIXED;
 
+            if ("g1014".equals(selectedLocalGameType)) {
+                try {
+                    stageLocalJailBreakMap(strRootPath, mapPath);
+                } catch (IOException e) {
+                    android.util.Log.e("EchoesGLSurfaceView", "Could not stage bundled JailBreak map", e);
+                    return;
+                }
+            }
+
             android.util.Log.i("EchoesGLSurfaceView",
                 "LOCAL_MODE: starting in-process server on 127.0.0.1:" + LOCAL_SERVER_PORT
                 + " seed=" + worldSeed);
@@ -442,7 +550,7 @@ public class EchoesGLSurfaceView extends GLSurfaceView implements EnterMiniGameT
                     localDispatch.mapId = selectedLocalMapId;
                     // The current local server generates a generic world and
                     // does not yet load the proprietary per-minigame map files.
-                    localDispatch.mapUrl = "";
+                    localDispatch.mapUrl = "g1014".equals(selectedLocalGameType) ? LOCAL_JAILBREAK_MAP_URL : "";
                     onEnterMiniGame(1, localDispatch);
                 }
             }, "LocalServerReadyThread").start();

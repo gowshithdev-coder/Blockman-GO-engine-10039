@@ -17,4 +17,4 @@ Run `tools/run-jailbreak-local.ps1` with the built `GameServer.exe` and a `res/c
   -MapName 'm101'
 ```
 
-The Windows config parser now accepts `testgamedatadir` so this profile can locate the map folder. The linked engine checkout has the JailBreak client UI and Lua, but does not include the map-specific YAML files. The local `games\g1003\res\map\m101` folder was checked and currently has only `config.yml`; it is missing the role, location, shop, and other configs, so the complete game cannot start until the full JailBreak map data is supplied.
+The Windows config parser now accepts `testgamedatadir` so this profile can locate the map folder. The Android APK bundles the JailBreak `g1014.1706090787451.zip` map, including its region files and YAML config set. On selection, the app stages the archive for the client map loader and extracts its region data into the local server world directory, replacing the old empty generated world on first use. The in-process server still uses its generic local rules; the archived JailBreak Lua is not yet wired into the standalone server, so roleplay mechanics remain limited.

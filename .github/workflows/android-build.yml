@@ -750,7 +750,8 @@ jobs:
             assets/resources/Media/GUI/imageset/jail_break.json \
             assets/resources/Media/GUI/imageset/jail_break.png \
             assets/resources/Script/g1001_g1030/JailBreak/src/ScriptMain.lua \
-            assets/resources/Script/g1001_g1030/JailBreak/src/Match.lua; do
+            assets/resources/Script/g1001_g1030/JailBreak/src/Match.lua \
+            assets/local-maps/g1014.1706090787451.zip; do
             unzip -Z1 "$APK" | grep -Fx "$asset" >/dev/null || {
               echo "ERROR: APK does not contain expected local HUD/JailBreak asset: $asset"
               exit 1

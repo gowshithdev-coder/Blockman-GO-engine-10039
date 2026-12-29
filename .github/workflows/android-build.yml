@@ -582,6 +582,10 @@ jobs:
             Media/GUI/UI/LoadingPage.json \
             Media/GUI/UI/Main.json \
             Media/GUI/UI/Menu.json \
+            Media/GUI/UI/ToolBar.json \
+            Media/GUI/UI/JailBreakRoleChoice.json \
+            Media/GUI/imageset/jail_break.json \
+            Media/GUI/imageset/jail_break.png \
             Media/GUI/GUIResConfig.json \
             Media/GUI/imageset/gameloading.json \
             Media/GUI/imageset/gameloading.png \
@@ -629,10 +633,12 @@ jobs:
           games = root / "minigames"
           bundle = root / "minigames-pack.zip"
           if not games.is_dir():
-              raise SystemExit("ERROR: staged minigames directory missing")
+              print("No optional minigame files staged; skipping bundle.")
+              raise SystemExit(0)
           files = [p for p in games.rglob("*") if p.is_file()]
           if not files:
-              raise SystemExit("ERROR: staged minigames directory is empty")
+              print("No optional minigame files staged; skipping bundle.")
+              raise SystemExit(0)
           print(f"Bundling {len(files)} minigame files into {bundle}")
           with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as zf:
               for path in files:
@@ -738,7 +744,24 @@ jobs:
             echo "ERROR: APK does not contain lib/$ABI/libgnustl_shared.so"
             exit 1
           }
+          for asset in \
+            assets/resources/Media/GUI/UI/ToolBar.json \
+            assets/resources/Media/GUI/UI/JailBreakRoleChoice.json \
+            assets/resources/Media/GUI/imageset/jail_break.json \
+            assets/resources/Media/GUI/imageset/jail_break.png \
+            assets/resources/Script/g1001_g1030/JailBreak/src/ScriptMain.lua \
+            assets/resources/Script/g1001_g1030/JailBreak/src/Match.lua; do
+            unzip -Z1 "$APK" | grep -Fx "$asset" >/dev/null || {
+              echo "ERROR: APK does not contain expected local HUD/JailBreak asset: $asset"
+              exit 1
+            }
+          done
+          unzip -p "$APK" "lib/$ABI/libBlockMan.so" | grep -aFq 'GCube:' || {
+            echo "ERROR: libBlockMan.so does not contain the GCube toolbar label"
+            exit 1
+          }
           echo "Verified native libraries for ABI: $ABI"
+          echo "Verified GCube HUD and local JailBreak assets."
 
       # ----------------------------------------------------------------
       # Step 8: Upload artifacts. Names are STABLE (no run_id suffix) so
